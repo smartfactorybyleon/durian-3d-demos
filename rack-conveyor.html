@@ -7609,10 +7609,10 @@ try {
 
   /* 工人站位 */
   var W1_HOME = new THREE.Vector3(-0.10, 0, 0.52);   // 通道里待命
-  var W2_POS  = new THREE.Vector3(-2.42, 0, 1.02);   // 出料端旁
+  var W2_POS  = new THREE.Vector3(-2.46, 0, 1.06);   // 出料端旁（离托盘留出弯腰余量）
 
   /* 摆筐矩阵（输送线后方左侧） */
-  var BX0 = -3.28, BZ0 = 0.02, BGAP = 0.62, BCOLS = 3;
+  var BX0 = -3.28, BZ0 = -0.38, BGAP = 0.62, BCOLS = 3;
   var WALK = 1.25;             // 工人步行速度 m/s
 
   /* ---------------- 材质 ---------------- */
@@ -8096,9 +8096,13 @@ try {
       basket.s -= basket.v * dt;
       if (basket.s <= END_S) { basket.s = END_S; basket.v = 0; basketPhase = 'unload'; phaseT = 0; }
     } else if (basketPhase === 'unload') {
-      if (phaseT > 0.5) { carryBasketAway(); }
+      if (phaseT > 0.5) {
+        carryBasketAway();     // 内部会把 basket 置空
+        return;                // 必须提前返回，否则下面读空
+      }
     }
 
+    if (!basket) return;
     var p = posAt(basket.s, -0.004);
     basket.mesh.position.copy(p);
     basket.mesh.rotation.z = TH;
@@ -8130,7 +8134,7 @@ try {
     basketPhase = 'none';
     if (workerB) {
       workerB.userData.reachT = 0.70;
-      workerB.userData.bendT = 0.55;
+      workerB.userData.bendT = 0.40;
       workerB.userData.elbowT = 0.85;
     }
     log('工人B 搬走整筐 → 第' + (idx + 1) + '位');
