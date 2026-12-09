@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D 仿真演示 · 滚筒线与智能货架</title>
+<meta name="description" content="榴莲产线 3D 仿真演示：坡度滚筒线动力学仿真、60 格智能货架装箱演示">
+<style>
+  :root{
+    --bg:#0b0e11;
+    --panel:#12171d;
+    --line:rgba(255,255,255,.09);
+    --text:#e6edf3;
+    --dim:#8b98a5;
+    --accent:#c6ff5c;
+    --accent2:#7ee9f5;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100dvh;
+    background:
+      radial-gradient(900px 500px at 15% -10%,rgba(198,255,92,.10),transparent 60%),
+      radial-gradient(800px 500px at 90% 110%,rgba(126,233,245,.09),transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC','Microsoft YaHei',system-ui,sans-serif;
+    display:flex;flex-direction:column;
+    padding:clamp(20px,5vw,56px);
+    gap:clamp(20px,4vw,40px);
+  }
+
+  header{max-width:1080px;margin:0 auto;width:100%}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .mark{width:28px;height:28px;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+  .mark i{background:var(--accent);border-radius:2px;opacity:.9}
+  .mark i:nth-child(2){opacity:.55}
+  .mark i:nth-child(3){opacity:.55}
+  .mark i:nth-child(4){opacity:.25}
+  .kicker{
+    font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--dim);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  h1{
+    font-size:clamp(23px,4.4vw,34px);line-height:1.25;margin:0 0 8px;
+    font-weight:750;letter-spacing:-.01em;
+  }
+  h1 em{font-style:normal;color:var(--accent)}
+  .sub{color:var(--dim);font-size:clamp(13px,2.4vw,14.5px);line-height:1.7;margin:0;max-width:44em}
+
+  main{
+    max-width:1080px;margin:0 auto;width:100%;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));
+    gap:clamp(14px,2.6vw,22px);flex:1;align-content:start;
+  }
+
+  .card{
+    position:relative;display:flex;flex-direction:column;
+    background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+    border:1px solid var(--line);border-radius:16px;
+    padding:clamp(18px,3vw,26px);
+    text-decoration:none;color:inherit;
+    transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s,box-shadow .22s;
+    overflow:hidden;
+  }
+  .card::before{
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(400px 200px at 50% 0%,rgba(198,255,92,.10),transparent 70%);
+    opacity:0;transition:opacity .24s;pointer-events:none;
+  }
+  .card:hover{transform:translateY(-3px);border-color:rgba(198,255,92,.38);box-shadow:0 18px 44px rgba(0,0,0,.46)}
+  .card:hover::before{opacity:1}
+  .card:active{transform:translateY(-1px) scale(.995)}
+  .card.cyan::before{background:radial-gradient(400px 200px at 50% 0%,rgba(126,233,245,.10),transparent 70%)}
+  .card.cyan:hover{border-color:rgba(126,233,245,.38)}
+
+  .card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .idx{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:11px;color:var(--dim);letter-spacing:.1em;
+    border:1px solid var(--line);border-radius:999px;padding:3px 9px;
+    flex:0 0 auto;
+  }
+  .pill{
+    font-size:10.5px;font-weight:700;letter-spacing:.04em;
+    padding:3px 9px;border-radius:999px;
+    color:var(--accent);background:rgba(198,255,92,.12);
+    border:1px solid rgba(198,255,92,.28);white-space:nowrap;flex:0 0 auto;
+  }
+  .card.cyan .pill{color:var(--accent2);background:rgba(126,233,245,.12);border-color:rgba(126,233,245,.28)}
+
+  .card h2{font-size:clamp(16px,2.8vw,18.5px);margin:0 0 7px;font-weight:700;letter-spacing:-.005em}
+  .card p{margin:0;color:var(--dim);font-size:13px;line-height:1.68;flex:1}
+
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin:15px 0 0}
+  .tag{
+    font-size:10.5px;color:#9fb0c0;padding:3px 8px;border-radius:6px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+
+  .go{
+    display:inline-flex;align-items:center;gap:7px;
+    margin-top:18px;font-size:13px;font-weight:700;color:var(--accent);
+  }
+  .card.cyan .go{color:var(--accent2)}
+  .go svg{transition:transform .22s}
+  .card:hover .go svg{transform:translateX(3px)}
+
+  footer{
+    max-width:1080px;margin:0 auto;width:100%;
+    padding-top:6px;border-top:1px solid var(--line);
+    color:var(--dim);font-size:11.5px;line-height:1.8;
+    display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;
+  }
+  footer code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:#a8bcca;background:rgba(255,255,255,.05);
+    padding:1px 5px;border-radius:4px;
+  }
+  @media (max-width:520px){
+    body{padding:18px 14px}
+    .card{border-radius:13px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <span class="kicker">Durian Line · 3D Simulation</span>
+  </div>
+  <h1>产线 3D <em>仿真演示</em></h1>
+  <p class="sub">
+    两个独立的单文件 Three.js 应用，无需后端即可离线运行。
+    点击卡片进入，支持桌面与手机。
+  </p>
+</header>
+
+<main>
+  <a class="card" href="./roller-conveyor.html">
+    <div class="card-top">
+      <span class="idx">01 / PHYSICS</span>
+      <span class="pill">滚筒线</span>
+    </div>
+    <h2>坡度滚筒线仿真</h2>
+    <p>
+      重力驱动的滚筒输送线动力学演示：坡度、摩擦、果实滚动与队列堆积实时模拟，
+      可调参数观察输送节拍变化。
+    </p>
+    <div class="tags">
+      <span class="tag">重力仿真</span>
+      <span class="tag">滚筒传动</span>
+      <span class="tag">参数可调</span>
+    </div>
+    <span class="go">
+      进入演示
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M3 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.7"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+  </a>
+
+  <a class="card cyan" href="./smart-rack.html">
+    <div class="card-top">
+      <span class="idx">02 / RACK</span>
+      <span class="pill">智能货架</span>
+    </div>
+    <h2>榴莲智能架 · 60 格</h2>
+    <p>
+      6 层 × 10 格装箱演示：上果、四脚称重读数、在线分组计算、A/B 面按组取果与 LED 指引，
+      支持补位循环。
+    </p>
+    <div class="tags">
+      <span class="tag">四脚称重</span>
+      <span class="tag">分组装箱</span>
+      <span class="tag">LED 指引</span>
+    </div>
+    <span class="go">
+      进入演示
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M3 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.7"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+  </a>
+</main>
+
+<footer>
+  <span>单文件应用 · 内联 Three.js · 无外部依赖</span>
+  <span>入口 <code>index.html</code> · 演示 <code>roller-conveyor.html</code> / <code>smart-rack.html</code></span>
+</footer>
+
+</body>
+</html>
