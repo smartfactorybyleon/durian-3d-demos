@@ -7705,19 +7705,42 @@ try {
 
   /* ---------------- 地面果堆 ---------------- */
   function buildPile() {
+    pile.forEach(function (p) { if (p.mesh) detachTree(p.mesh); });
+    pile = [];
     var rnd = mulberry32(20261210);
-    for (var i = 0; i < PILE_N; i++) {
-      var col = i % 8, row = Math.floor(i / 8);
-      var x = PILE_X - PILE_W / 2 + (col + 0.5) * (PILE_W / 8) + (rnd() - 0.5) * 0.10;
-      var z = PILE_Z - PILE_D / 2 + (row + 0.5) * (PILE_D / 5) + (rnd() - 0.5) * 0.10;
+    var COLS = 8, ROWS = 5;
+    for (var i = 0; i < COLS * ROWS; i++) {
+      var col = i % COLS, row = Math.floor(i / COLS);
+      var x = PILE_X - PILE_W / 2 + (col + 0.5) * (PILE_W / COLS) + (rnd() - 0.5) * 0.11;
+      var z = PILE_Z - PILE_D / 2 + (row + 0.5) * (PILE_D / ROWS) + (rnd() - 0.5) * 0.11;
+      // 第二层叠上去，堆出高低起伏
+      var layer2 = (i % 3 === 1) && rnd() > 0.35;
       var kg = 2.1 + rnd() * 1.0;
       var g = createDurianGroup({ id: 'P' + i, kg: kg, num: i * 13 + 5 }, x, z, 0);
       var rr = DURIAN_RADIUS * g.scale.x;
-      g.position.set(x, rr * 0.92, z);
+      var y = layer2 ? rr * 2.55 : rr * 0.92;
+      g.position.set(x, y, z);
       g.rotation.y = rnd() * Math.PI * 2;
-      pile.push({ mesh: g, taken: false, pos: new THREE.Vector3(x, rr, z) });
+      g.rotation.z = (rnd() - 0.5) * 0.25;
+      pile.push({ mesh: g, taken: false, pos: new THREE.Vector3(x, y, z) });
     }
-    log('地面堆放 ' + PILE_N + ' 颗');
+    log('地面堆放 ' + pile.length + ' 颗');
+  }
+
+  function detachTree(m) {
+    if (!m) return;
+    if (m.parent) m.parent.remove(m);
+    if (m.traverse) m.traverse(function (o) {
+      if (o.isMesh && o.material && !o.material.__shared) o.material.dispose();
+    });
+  }
+
+  function refillPile() {
+    var any = false;
+    for (var i = 0; i < pile.length; i++) {
+      if (pile[i].taken) { pile[i].taken = false; if (pile[i].mesh) pile[i].mesh.visible = true; any = true; }
+    }
+    if (any) log('果堆已补充');
   }
 
   function takePileItem(nearX) {
@@ -7758,12 +7781,16 @@ try {
   function startPlace() {
     if (state.plan) return false;
     var cell = (typeof nextLoadCell === 'function') ? nextLoadCell() : null;
-    if (!cell) { log('货架已满'); return false; }
+    if (!cell) { log('货架已摆满 60 格'); return false; }
     var id = nextBatchId();
     if (!id) { log('批次已用完'); return false; }
 
     var pileItem = takePileItem(HOME.x);
-    if (!pileItem) { log('地面没有果了'); return false; }
+    if (!pileItem) {
+      refillPile();
+      pileItem = takePileItem(HOME.x);
+      if (!pileItem) { log('地面没有果了'); return false; }
+    }
 
     // 先在数据层登记（静默），把网格藏起来，由工人搬运后再显示
     var tgt = { layer: cell.layer, col: cell.col };
@@ -7847,8 +7874,10 @@ try {
       if (carried) carried.position.copy(handPos(worker));
       if (k2 >= 1) {
         S.state = 'lift'; S.t = 0;
-        worker.userData.reachT = 1.0;   // 举到格位高度
-        worker.userData.elbowT = 0.35;
+        // 层越高，手举得越高
+        var lv = Math.max(0, Math.min(1, curTarget.layer / Math.max(1, RACK.levels.length - 1)));
+        worker.userData.reachT = 0.55 + lv * 0.55;
+        worker.userData.elbowT = 0.45 - lv * 0.25;
         worker.userData.bendT = 0.0;
       }
       return;
@@ -7920,10 +7949,10 @@ try {
 
     // 相机从 B 面看：果堆在前，货架在后
     try {
-      var R2 = (typeof camRadiusFor === 'function') ? camRadiusFor(3.0) * 2.05 : 6.8;
-      var TH2 = Math.PI - 0.70, PH2 = 0.86;
+      var R2 = (typeof camRadiusFor === 'function') ? camRadiusFor(3.0) * 2.35 : 7.6;
+      var TH2 = Math.PI - 0.66, PH2 = 0.82;
       if (typeof cam !== 'undefined' && cam) {
-        cam.target.set(0, 0.95, -0.62);
+        cam.target.set(0.05, 1.00, -0.55);
         cam.radius = R2; cam.phi = PH2; cam.theta = TH2;
       }
       if (typeof camGoal !== 'undefined' && camGoal) {
