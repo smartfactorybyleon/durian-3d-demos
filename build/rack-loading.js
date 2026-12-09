@@ -32,7 +32,9 @@
   var pile = [];               // { mesh, taken, pos }
   var carried = null;
   var curTarget = null;        // { layer, col, group }
-  var S = { state: 'idle', t: 0, dur: 0, from: new THREE.Vector3(), to: new THREE.Vector3() };
+  var S = { state: 'idle', t: 0, dur: 0,
+    from: new THREE.Vector3(), to: new THREE.Vector3(),
+    alignFrom: new THREE.Vector3(), slideFrom: new THREE.Vector3(), outerZ: -0.24 };
   var LOG = [];
   var placedCount = 0;
   var errMsg = null;
@@ -327,15 +329,55 @@
 
     if (S.state === 'lift') {
       if (carried) carried.position.copy(handPos(worker));
-      if (S.t > 0.4) {
-        S.state = 'settle'; S.t = 0;
+      if (S.t > 0.35) {
+        S.state = 'alignY'; S.t = 0;
+        S.alignFrom.copy(curTarget.group.position);
+        S.slideFrom.copy(curTarget.group.position);
         carried = null;
       }
       return;
     }
 
+    /* 第一阶段：在货架外侧（z 负）把手抬/降到格位高度，
+       不在货架内部做上下移动，避免穿过层板 */
+    if (S.state === 'alignY') {
+      var gy = curTarget.group;
+      var k4 = Math.min(1, S.t / 0.40);
+      var e4 = k4 * k4 * (3 - 2 * k4);
+      gy.position.x = S.alignFrom.x + (curTarget.final.x - S.alignFrom.x) * e4;
+      gy.position.z = S.alignFrom.z + (S.outerZ - S.alignFrom.z) * e4;
+      gy.position.y = S.alignFrom.y + (curTarget.final.y - S.alignFrom.y) * e4;
+      if (k4 >= 1) {
+        S.state = 'slideIn'; S.t = 0;
+        S.slideFrom.copy(gy.position);
+      }
+      return;
+    }
+
+    /* 第二阶段：在格位高度水平送进格子（不碰层板） */
+    if (S.state === 'slideIn') {
+      var g2 = curTarget.group;
+      var k5 = Math.min(1, S.t / 0.32);
+      var e5 = k5 * k5 * (3 - 2 * k5);
+      g2.position.x = S.slideFrom.x + (curTarget.final.x - S.slideFrom.x) * e5;
+      g2.position.z = S.slideFrom.z + (curTarget.final.z - S.slideFrom.z) * e5;
+      g2.position.y = curTarget.final.y;
+      if (k5 >= 1) {
+        g2.position.copy(curTarget.final);
+        g2.rotation.set(0, Math.random() * 6.28, 0);
+        placedCount++;
+        curTarget = null;
+        S.state = 'idle'; S.t = 0;
+        worker.userData.reachT = 0;
+        worker.userData.bendT = 0;
+        worker.userData.elbowT = 0.1;
+        worker.userData.faceTarget = 0;
+        try { if (typeof refreshAll === 'function') refreshAll(); } catch (e) {}
+      }
+      return;
+    }
+
     if (S.state === 'settle') {
-      // 榴莲缓缓落到格位
       var g = curTarget.group;
       var k3 = Math.min(1, S.t / 0.35);
       var e3 = k3 * k3;
